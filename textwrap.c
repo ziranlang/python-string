@@ -1,4 +1,4 @@
-#include "py_common.h"
+#include "../python/py_common.h"
 #include "../text/unicode.h"
 #include <zx.h>
 
