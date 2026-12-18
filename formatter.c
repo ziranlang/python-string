@@ -180,10 +180,7 @@ static Value parse(Value field, Value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_export("formatter_parser", zxv_bind(parse, zx_bool(0)),
-             "(format: string) => Iterator<[string, string | null, string | null, "
-             "string | null]>");
+  zxv_export("formatter_parser", zxv_bind(parse, zx_bool(0)));
   zxv_export(
-      "formatter_field_name_split", zxv_bind(parse, zx_bool(1)),
-      "(field: string) => [string | number, Iterator<[boolean, string | number]>]");
+      "formatter_field_name_split", zxv_bind(parse, zx_bool(1)));
 }

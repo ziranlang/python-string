@@ -461,14 +461,10 @@ static Value indent(Value context, Value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_export("wrap", zxv_bind(convenience, zx(0)),
-             "(text: string, width?: number, options?: any) => string[]");
-  zxv_export("fill", zxv_bind(convenience, zx(1)),
-             "(text: string, width?: number, options?: any) => string");
-  zxv_export("shorten", zxv_bind(convenience, zx(2)),
-             "(text: string, width: number, options?: any) => string");
-  zxv_export("dedent", zxv_bind(dedent, zx_null()), "(text: string) => string");
-  zxv_export("indent", zxv_bind(indent, zx_null()),
-             "(text: string, prefix: string, predicate?: any) => string");
-  zxv_export("TextWrapper", zxv_bind(wrapper, zx_null()), "(width?: any) => any");
+  zxv_export("wrap", zxv_bind(convenience, zx(0)));
+  zxv_export("fill", zxv_bind(convenience, zx(1)));
+  zxv_export("shorten", zxv_bind(convenience, zx(2)));
+  zxv_export("dedent", zxv_bind(dedent, zx_null()));
+  zxv_export("indent", zxv_bind(indent, zx_null()));
+  zxv_export("TextWrapper", zxv_bind(wrapper, zx_null()));
 }
