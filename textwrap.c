@@ -1,4 +1,5 @@
 #include "../python/py_common.h"
+#include "../python/py_text.h"
 #include "../text/unicode.h"
 #include <zx.h>
 
@@ -7,7 +8,7 @@ static void push(Value array, Value value) {
 }
 
 static Value join(Value parts) {
-  return zxv_method1(parts, "join", zx(""));
+  return py_join(zx(""), parts);
 }
 
 static int length(Value text) {
@@ -26,7 +27,7 @@ static int length(Value text) {
 
 static Value slice(Value text, int start, int end) {
   Value chars = py_to_array(text);
-  return join(zxv_method2(chars, "slice", zx(start), zx(end)));
+  return join(zxv_range(chars, start, end - start));
 }
 
 static unsigned at(Value chars, int index) {
@@ -74,7 +75,7 @@ static Value trim(Value text, int left, int right) {
   while (right && end > start && space(at(chars, end - 1))) {
     end--;
   }
-  return join(zxv_method2(chars, "slice", zx(start), zx(end)));
+  return join(zxv_range(chars, start, end - start));
 }
 
 static Value require_text(Value value) {
@@ -212,7 +213,7 @@ static Value chunks(Value text, Value config) {
         }
       }
     }
-    push(out, join(zxv_method2(chars, "slice", zx(start), zx(cursor))));
+    push(out, join(zxv_range(chars, start, cursor - start)));
   }
   if (zx_truth(zx_get(config, "fix_sentence_endings"))) {
     for (int i = 1; i < zx_length(out); i++) {
@@ -287,7 +288,7 @@ static Value wrap_text(Value config, Value text) {
       }
     }
     if (drop && zx_length(current) && blank(zx_get(current, zx_length(current) - 1))) {
-      used -= length(zxv_method0(current, "pop"));
+      used -= length(py_list_pop(current));
     }
     if (!zx_length(current)) {
       continue;
@@ -306,7 +307,7 @@ static Value wrap_text(Value config, Value text) {
         push(lines, zx_join(indent, join(current)));
         return lines;
       }
-      used -= length(zxv_method0(current, "pop"));
+      used -= length(py_list_pop(current));
     }
     if (zx_length(lines)) {
       Value previous = trim(zx_get(lines, zx_length(lines) - 1), 0, 1);
@@ -333,7 +334,7 @@ static Value wrap_method(Value config, Value args) {
 }
 
 static Value fill_method(Value config, Value args) {
-  return zxv_method1(wrap_method(config, args), "join", zx("\n"));
+  return py_join(zx("\n"), wrap_method(config, args));
 }
 
 static Value wrapper(Value context, Value args) {
@@ -382,7 +383,7 @@ static Value convenience(Value mode, Value args) {
     zx_set(config, "max_lines", 1);
   }
   Value lines = wrap_text(config, text);
-  return operation == 0 ? lines : zxv_method1(lines, "join", zx("\n"));
+  return operation == 0 ? lines : py_join(zx("\n"), lines);
 }
 
 static Value dedent(Value context, Value args) {
@@ -395,7 +396,7 @@ static Value dedent(Value context, Value args) {
   if (n > 1) {
     py_throw("TypeError", "dedent expects one string");
   }
-  Value lines = zxv_method1(text, "split", zx("\n"));
+  Value lines = py_split(text, zx("\n"));
   Value margin = zx_undefined();
   for (int i = 0; i < zx_length(lines); i++) {
     Value line = zx_get(lines, i);
@@ -421,7 +422,7 @@ static Value dedent(Value context, Value args) {
       zx_set(lines, i, slice(line, length(margin), length(line)));
     }
   }
-  return zxv_method1(lines, "join", zx("\n"));
+  return py_join(zx("\n"), lines);
 }
 
 static Value indent(Value context, Value args) {

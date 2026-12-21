@@ -1,4 +1,5 @@
 #include "../python/py_common.h"
+#include "../python/py_text.h"
 #include "../text/unicode.h"
 #include <zx.h>
 
@@ -17,7 +18,7 @@ static int scalar(Value chars, int index) {
 }
 
 static Value span(Value chars, int start, int end) {
-  return zx_method(zx_method(chars, "slice", start, end), "join", "");
+  return py_join(zx(""), zxv_range(chars, start, end - start));
 }
 
 static Value key(Value chars, int start, int end) {
@@ -181,6 +182,5 @@ static Value parse(Value field, Value args) {
 
 static void zx_module_init(void) {
   zxv_export("formatter_parser", zxv_bind(parse, zx_bool(0)));
-  zxv_export(
-      "formatter_field_name_split", zxv_bind(parse, zx_bool(1)));
+  zxv_export("formatter_field_name_split", zxv_bind(parse, zx_bool(1)));
 }
