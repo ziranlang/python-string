@@ -1,0 +1,14 @@
+# Python string behavior
+
+`py_unicode.h` shares the Python-specific predicates, line boundaries, field formatting and translation rules between NumPy scalars and `collections.UserString`. The mapping, formatting and predicate helpers originated in the BSD-3-Clause Ziran NumPy adapter. The consumer chooses whether a string result is wrapped. Numeric field formatting uses `ziran/python/format.c` and codecs use `ziran/python-codecs`.
+
+The reference is CPython 3.13.5 (PSF license). Ziran text supplies Unicode 15.1 ranges and full case conversions under its [Unicode terms](../text/UNICODE-LICENSE.txt). `py_class_data.h` records the differences between those properties and Python's character tests, plus exceptional title mappings. Its generator checks the folding rule for every Python code point. The saved image requires no host Python or Unicode library.
+
+Run from the SDK checkout with CPython 3.13.5 and clang-format 19.
+
+```sh
+python3 modules/python-string/tools/class_differences.py | "${XDG_CACHE_HOME:-$HOME/.cache}/ziran/format-tools/bin/clang-format" --style=file --assume-filename=modules/python-string/py_class_data.h > "$TMPDIR/py_class_data.h"
+cmp "$TMPDIR/py_class_data.h" modules/python-string/py_class_data.h
+```
+
+The coverage tests compare the public wrappers and NumPy text and bytes methods against CPython and NumPy 2.2.4. These observations exercise specific templates, codecs and options. They do not cover every field grammar, error path or encoding.

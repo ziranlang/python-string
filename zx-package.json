@@ -17,6 +17,12 @@
       "kind": "library"
     }
   },
+  "hosts": {
+    "include": [
+      "py_unicode.h",
+      "py_class_data.h"
+    ]
+  },
   "assets": [
     "LICENSE"
   ]
