@@ -21,7 +21,7 @@ The coverage tests compare the public wrappers and NumPy text and bytes methods 
 
 `py_names.h` supplies CPython 3.13.5 character names to codec error handlers. It shares the Unicode 15.1 version and license used by `ziran/text`. The text module has category and case tables but no character names. The system ICU 76.1 `u_charName` interface requires host data and does not provide the pinned CPython database in a portable image. The generator uses `unicodedata.name` during development only. It embeds the Unicode notice with the data. No CPython or ICU code is linked.
 
-The header computes Hangul syllables, CJK unified ideographs and supplementary variation selectors directly. Other names share prefixes in groups of 32 code points. Empty pages and empty groups take no suffix storage. Control aliases and named sequences do not qualify as character names for Python's `namereplace` policy.
+The header computes Hangul syllables, CJK unified ideographs and supplementary variation selectors directly. Other names share prefixes in groups of 32 code points. The generator applies byte pair encoding to these groups and stores the expanded tokens in a single dictionary. Tokens never cross a group boundary, so each lookup reads only the requested group and needs no shared mutable cache. Empty pages and empty groups take no suffix storage. Control aliases and named sequences do not qualify as character names for Python's `namereplace` policy.
 
 Regenerate from the SDK checkout with the same tools as the classification tables.
 

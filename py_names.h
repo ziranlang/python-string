@@ -4,6 +4,22 @@
 #include "py_name_data.h"
 #include <stdio.h>
 
+/* Tokens expand to the original prefix markers and name fragments. They
+ * never span a group boundary, so looking up a name decodes at most 32 entries. */
+typedef struct {
+  unsigned pos;
+  const char *rest;
+} PyNameReader;
+
+static char py_name_next(PyNameReader *reader) {
+  if (!*reader->rest) {
+    unsigned pos = reader->pos++;
+    unsigned code = py_name_suffixes[pos / 3990][pos % 3990];
+    reader->rest = py_name_tokens + py_token_offsets[code];
+  }
+  return *reader->rest++;
+}
+
 /* Return the Unicode name known to CPython, excluding aliases and named
  * sequences. The caller owns a buffer of at least 96 bytes. */
 static int py_character_name(unsigned point, char name[96]) {
@@ -34,32 +50,32 @@ static int py_character_name(unsigned point, char name[96]) {
       return 1;
     }
   }
-  /* A five-digit hexadecimal offset addresses a block of 32 code points.
+  /* A three-byte little-endian offset addresses a block of 32 code points.
    * Lowercase letters encode the shared prefix length, followed by the
    * remaining uppercase name. Each 'z' contributes 25 and continues. */
   if (point > 0x10ffff || !py_name_pages[point / 4096]) {
     return 0;
   }
   unsigned block = (py_name_pages[point / 4096] - 1) * 128 + point / 32 % 128;
-  unsigned pos = 0;
-  for (unsigned i = block * 5; i < block * 5 + 5; i++) {
-    char digit = py_name_offsets[i / 4000][i % 4000];
-    pos = pos * 16 + (digit <= '9' ? digit - '0' : digit - 'A' + 10);
-  }
+  unsigned offset = block * 3;
+  const unsigned char *entry = &py_name_offsets[offset / 3990][offset % 3990];
+  unsigned pos = entry[0] | (unsigned)entry[1] << 8 | (unsigned)entry[2] << 16;
   if (!pos) {
     return 0;
   }
+  PyNameReader reader = {pos, ""};
+  char ch = py_name_next(&reader);
   for (unsigned index = 0; index <= point % 32; index++) {
     unsigned length = 0;
-    char prefix;
-    do {
-      prefix = py_name_suffixes[pos / 4000][pos % 4000];
-      pos++;
-      length += prefix - 'a';
-    } while (prefix == 'z');
-    while (py_name_suffixes[pos / 4000][pos % 4000] < 'a') {
-      name[length++] = py_name_suffixes[pos / 4000][pos % 4000];
-      pos++;
+    while (ch == 'z') {
+      length += 25;
+      ch = py_name_next(&reader);
+    }
+    length += ch - 'a';
+    ch = py_name_next(&reader);
+    while (ch < 'a') {
+      name[length++] = ch;
+      ch = py_name_next(&reader);
     }
     name[length] = 0;
   }
