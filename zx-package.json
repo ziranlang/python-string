@@ -21,7 +21,9 @@
   "hosts": {
     "include": [
       "py_unicode.h",
-      "py_class_data.h"
+      "py_class_data.h",
+      "py_names.h",
+      "py_name_data.h"
     ]
   },
   "assets": [
