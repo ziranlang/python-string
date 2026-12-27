@@ -1,5 +1,5 @@
 // Generated from the ZX01 image descriptor table.
-export declare function TextWrapper(...args: any[]): any;
+export declare function TextWrapper(...arg0: any[]): any;
 
 export declare function indent(...args: any[]): any;
 

@@ -1,5 +1,5 @@
 #include "../python/py_common.h"
-#include "../python/py_text.h"
+#include "py_unicode.h"
 #include "../text/unicode.h"
 #include <zx.h>
 
@@ -94,6 +94,8 @@ static int integer(Value value) {
   return (int)n;
 }
 
+static Value wrapper_type;
+
 static const char *option_names[] = {"width",
                                      "initial_indent",
                                      "subsequent_indent",
@@ -119,6 +121,9 @@ static Value options(Value args, int offset, int positional) {
   Value defaults = zx_list(70, "", "", zx_bool(1), zx_bool(1), zx_bool(0), zx_bool(1),
                            zx_bool(1), zx_bool(1), 8, zx_null(), " [...]");
   Value out = zx_object();
+  /* Read shared class attributes until the instance overrides one. */
+  zxv_set_prototype(out, wrapper_type);
+  zx_set(out, "$type", wrapper_type);
   for (int i = 0; i < 12; i++) {
     Value value = zx_get(defaults, i);
     if (offset + i < (int)n) {
@@ -135,7 +140,6 @@ static Value options(Value args, int offset, int positional) {
 static Value munge(Value text, Value config) {
   Value chars = py_to_array(text), out = zx_array();
   int column = 0, tabs = zx_truth(zx_get(config, "expand_tabs"));
-  int replace = zx_truth(zx_get(config, "replace_whitespace"));
   int tabsize = integer(zx_get(config, "tabsize"));
   for (int at = 0; at < zx_length(chars); at++) {
     Value character = zx_get(chars, at);
@@ -147,14 +151,19 @@ static Value munge(Value text, Value config) {
       }
       column += count;
     } else {
-      push(out, replace && ascii_space(cp) ? zx(" ") : character);
+      push(out, character);
       column++;
       if (cp == '\n' || cp == '\r') {
         column = 0;
       }
     }
   }
-  return join(out);
+  Value expanded = join(out);
+  if (zx_truth(zx_get(config, "replace_whitespace"))) {
+    return py_translate(expanded, zx_get(config, "unicode_whitespace_trans"), zx_null(),
+                        0);
+  }
+  return expanded;
 }
 
 static int letter(unsigned cp) {
@@ -183,26 +192,23 @@ static int dash_boundary(Value chars, int index, int end) {
   return 0;
 }
 
-static Value chunks(Value text, Value config) {
-  text = munge(text, config);
+static Value hyphenated_chunks(Value text) {
   Value chars = py_to_array(text);
   int n = (int)zx_length(chars), cursor = 0;
-  int hyphens = zx_truth(zx_get(config, "break_on_hyphens"));
   Value out = zx_array();
   while (cursor < n) {
     int start = cursor, whitespace = ascii_space(at(chars, cursor));
-    if (hyphens && dash_boundary(chars, cursor, n)) {
+    if (dash_boundary(chars, cursor, n)) {
       while (cursor < n && at(chars, cursor) == '-') {
         cursor++;
       }
     } else {
       while (cursor < n && ascii_space(at(chars, cursor)) == whitespace) {
-        if (!whitespace && hyphens && cursor > start &&
-            dash_boundary(chars, cursor, n)) {
+        if (!whitespace && cursor > start && dash_boundary(chars, cursor, n)) {
           break;
         }
         unsigned cp = at(chars, cursor++);
-        if (!whitespace && hyphens && cp == '-' &&
+        if (!whitespace && cp == '-' &&
             ((letter(at(chars, cursor - 2)) && letter(at(chars, cursor - 3))) ||
              (letter(at(chars, cursor - 2)) && at(chars, cursor - 3) == '-' &&
               letter(at(chars, cursor - 4)))) &&
@@ -215,18 +221,31 @@ static Value chunks(Value text, Value config) {
     }
     push(out, join(zxv_range(chars, start, cursor - start)));
   }
-  if (zx_truth(zx_get(config, "fix_sentence_endings"))) {
-    for (int i = 1; i < zx_length(out); i++) {
-      Value previous = zx_get(out, i - 1);
-      int end = length(previous) - 1;
-      if (ch(previous, end) == '"' || ch(previous, end) == '\'') {
-        end--;
+  return out;
+}
+
+static Value chunks(Value text, Value config) {
+  text = munge(text, config);
+  Value out;
+  if (zx_truth(zx_get(config, "break_on_hyphens"))) {
+    out = hyphenated_chunks(text);
+  } else {
+    Value parts = zx_method(zx_get(config, "wordsep_simple_re"), "split", text);
+    out = zx_array();
+    for (int i = 0; i < zx_length(parts); i++) {
+      Value part = zx_get(parts, i);
+      if (zx_truth(part)) {
+        push(out, part);
       }
-      unsigned last = ch(previous, end), before = ch(previous, end - 1);
+    }
+  }
+  if (zx_truth(zx_get(config, "fix_sentence_endings"))) {
+    Value sentence = zx_get(config, "sentence_end_re");
+    for (int i = 1; i < zx_length(out); i++) {
       if (zx_equal(zx_get(out, i), zx(" ")) &&
-          (last == '.' || last == '!' || last == '?') && before >= 'a' &&
-          before <= 'z') {
+          zx_truth(zx_method(sentence, "search", zx_get(out, i - 1)))) {
         zx_set(out, i, "  ");
+        i++;
       }
     }
   }
@@ -339,7 +358,7 @@ static Value fill_method(Value config, Value args) {
 
 static Value wrapper(Value context, Value args) {
   (void)context;
-  Value config = options(args, 0, 12);
+  Value config = options(args, 0, 10);
   zx_set(config, "wrap", zxv_bind(wrap_method, config));
   zx_set(config, "fill", zxv_bind(fill_method, config));
   return config;
@@ -467,5 +486,20 @@ static void zx_module_init(void) {
   zxv_export("shorten", zxv_bind(convenience, zx(2)));
   zxv_export("dedent", zxv_bind(dedent, zx_null()));
   zxv_export("indent", zxv_bind(indent, zx_null()));
-  zxv_export("TextWrapper", zxv_bind(wrapper, zx_null()));
+  zxv_type_source("export declare function TextWrapper(...args: any[]): any;\n");
+  wrapper_type = zxv_bind(wrapper, zx_null());
+  zx_set(wrapper_type, "__name__", "TextWrapper");
+  zx_set(wrapper_type, "__module__", "textwrap");
+  Value translate = zxv_new_map(zx_array());
+  for (int cp = 9; cp <= 13; cp++) {
+    zx_method(translate, "set", cp, 32);
+  }
+  zx_method(translate, "set", 32, 32);
+  zx_set(wrapper_type, "unicode_whitespace_trans", translate);
+  Value compile = zxv_import("ziran/python-re/re.c", "compile");
+  zx_set(wrapper_type, "wordsep_simple_re",
+         zx_call(compile, "([\\\t\\\n\\\v\\\f\\\r\\ ]+)"));
+  zx_set(wrapper_type, "sentence_end_re",
+         zx_call(compile, "[a-z][\\.\\!\\?][\\\"\\']?\\Z"));
+  zxv_export("TextWrapper", wrapper_type);
 }
