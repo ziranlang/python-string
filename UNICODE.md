@@ -15,7 +15,7 @@ The coverage tests compare the public wrappers and NumPy text and bytes methods 
 
 ## Text wrapping
 
-`TextWrapper` uses `py_translate` for whitespace and the BSD-3-Clause `ziran/python-re` adapter for the simple separator and sentence end patterns. The reference is CPython 3.13.5 `Lib/textwrap.py` under the PSF license. The same rules are visible on the class and can be overridden on a wrapper. The hyphen-aware splitter still scans Unicode code points directly. The byte-oriented regular expression engine does not yet implement the lookaround needed for `wordsep_re`.
+`TextWrapper` uses `py_translate` for whitespace and the `ziran/python-re` adapter for word separators and sentence endings. The hyphen-aware `wordsep_re` pattern comes from CPython 3.13.5 `Lib/textwrap.py` under the [PSF license](../python/LICENSE-CPython.txt). Its lookbehind assertions count Unicode characters. Wrappers can override either separator on the instance. With `break_on_hyphens=False`, wrapping selects `wordsep_simple_re`.
 
 ## Character names
 

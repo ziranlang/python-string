@@ -51,10 +51,6 @@ static int space(unsigned cp) {
   return (cp >= 28 && cp <= 31) || zx_text_is_space(cp);
 }
 
-static int ascii_space(unsigned cp) {
-  return cp == ' ' || (cp >= 9 && cp <= 13);
-}
-
 static int blank(Value text) {
   Value chars = py_to_array(text);
   int n = (int)zx_length(chars);
@@ -166,77 +162,16 @@ static Value munge(Value text, Value config) {
   return expanded;
 }
 
-static int letter(unsigned cp) {
-  return (cp == '_' || zx_text_is_alnum(cp)) && !zx_text_is_decimal(cp);
-}
-
-static int word(unsigned cp) {
-  return cp == '_' || zx_text_is_alnum(cp);
-}
-
-static int dash_boundary(Value chars, int index, int end) {
-  if (at(chars, index) != '-') {
-    return 0;
-  }
-  /* A run of two or more dashes between words is its own chunk. */
-  int next = index;
-  while (next < end && at(chars, next) == '-') {
-    next++;
-  }
-  unsigned before = at(chars, index - 1);
-  if (next - index >= 2 &&
-      (word(before) || (before && strchr("!\"'&.,?", (int)before))) &&
-      word(at(chars, next))) {
-    return 1;
-  }
-  return 0;
-}
-
-static Value hyphenated_chunks(Value text) {
-  Value chars = py_to_array(text);
-  int n = (int)zx_length(chars), cursor = 0;
-  Value out = zx_array();
-  while (cursor < n) {
-    int start = cursor, whitespace = ascii_space(at(chars, cursor));
-    if (dash_boundary(chars, cursor, n)) {
-      while (cursor < n && at(chars, cursor) == '-') {
-        cursor++;
-      }
-    } else {
-      while (cursor < n && ascii_space(at(chars, cursor)) == whitespace) {
-        if (!whitespace && cursor > start && dash_boundary(chars, cursor, n)) {
-          break;
-        }
-        unsigned cp = at(chars, cursor++);
-        if (!whitespace && cp == '-' &&
-            ((letter(at(chars, cursor - 2)) && letter(at(chars, cursor - 3))) ||
-             (letter(at(chars, cursor - 2)) && at(chars, cursor - 3) == '-' &&
-              letter(at(chars, cursor - 4)))) &&
-            letter(at(chars, cursor)) &&
-            (letter(at(chars, cursor + 1)) ||
-             (at(chars, cursor + 1) == '-' && letter(at(chars, cursor + 2))))) {
-          break;
-        }
-      }
-    }
-    push(out, join(zxv_range(chars, start, cursor - start)));
-  }
-  return out;
-}
-
 static Value chunks(Value text, Value config) {
   text = munge(text, config);
-  Value out;
-  if (zx_truth(zx_get(config, "break_on_hyphens"))) {
-    out = hyphenated_chunks(text);
-  } else {
-    Value parts = zx_method(zx_get(config, "wordsep_simple_re"), "split", text);
-    out = zx_array();
-    for (int i = 0; i < zx_length(parts); i++) {
-      Value part = zx_get(parts, i);
-      if (zx_truth(part)) {
-        push(out, part);
-      }
+  Value separator = zx_truth(zx_get(config, "break_on_hyphens"))
+                        ? zx_get(config, "wordsep_re")
+                        : zx_get(config, "wordsep_simple_re");
+  Value parts = zx_method(separator, "split", text), out = zx_array();
+  for (int i = 0; i < zx_length(parts); i++) {
+    Value part = zx_get(parts, i);
+    if (zx_truth(part)) {
+      push(out, part);
     }
   }
   if (zx_truth(zx_get(config, "fix_sentence_endings"))) {
@@ -480,6 +415,29 @@ static Value indent(Value context, Value args) {
   return join(parts);
 }
 
+/* Public TextWrapper.wordsep_re pattern from CPython 3.13.5 Lib/textwrap.py.
+ * Python Software Foundation license, see ../python/LICENSE-CPython.txt. */
+static const char word_separator[] =
+    "\n"
+    "        ( # any whitespace\n"
+    "          [\\\t\\\n"
+    "\\\v\\\f\\\r\\ ]+\n"
+    "        | # em-dash between words\n"
+    "          (?<=[\\w!\"\\'&.,?]) -{2,} (?=\\w)\n"
+    "        | # word, possibly hyphenated\n"
+    "          [^\\\t\\\n"
+    "\\\v\\\f\\\r\\ ]+? (?:\n"
+    "            # hyphenated word\n"
+    "              -(?: (?<=[^\\d\\W]{2}-) | (?<=[^\\d\\W]-[^\\d\\W]-))\n"
+    "              (?= [^\\d\\W] -? [^\\d\\W])\n"
+    "            | # end of word\n"
+    "              (?=[\\\t\\\n"
+    "\\\v\\\f\\\r\\ ]|\\Z)\n"
+    "            | # em-dash\n"
+    "              (?<=[\\w!\"\\'&.,?]) (?=-{2,}\\w)\n"
+    "            )\n"
+    "        )";
+
 static void zx_module_init(void) {
   zxv_export("wrap", zxv_bind(convenience, zx(0)));
   zxv_export("fill", zxv_bind(convenience, zx(1)));
@@ -497,6 +455,8 @@ static void zx_module_init(void) {
   zx_method(translate, "set", 32, 32);
   zx_set(wrapper_type, "unicode_whitespace_trans", translate);
   Value compile = zxv_import("ziran/python-re/re.c", "compile");
+  Value verbose = zxv_import("ziran/python-re/re.c", "VERBOSE");
+  zx_set(wrapper_type, "wordsep_re", zx_call(compile, word_separator, verbose));
   zx_set(wrapper_type, "wordsep_simple_re",
          zx_call(compile, "([\\\t\\\n\\\v\\\f\\\r\\ ]+)"));
   zx_set(wrapper_type, "sentence_end_re",
