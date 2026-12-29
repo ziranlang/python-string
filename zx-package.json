@@ -4,8 +4,8 @@
   "license": "BSD-3-Clause",
   "description": "Python interfaces for formatter, textwrap.",
   "dependencies": {
-    "ziran/python": "96abde40079cd979cb7ebbc06d64fce45d156a50",
-    "ziran/python-re": "b23a06413b816fee439599de3aced2fb7f93aa83",
+    "ziran/python": "69bd388cbe07fe7acdc89dd6d229f67bf38c8ec0",
+    "ziran/python-re": "b305804566d3ab033f455e6c96521bd18a6fc4cf",
     "ziran/text": "22cd27196261afe2d3bc5515da2979d1e23b197e"
   },
   "entries": {
