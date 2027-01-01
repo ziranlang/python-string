@@ -7,7 +7,7 @@ The reference is CPython 3.13.5 (PSF license). Ziran text supplies Unicode 15.1 
 Run from the SDK checkout with CPython 3.13.5 and clang-format 19.
 
 ```sh
-python3 modules/python-string/tools/class_differences.py | "${XDG_CACHE_HOME:-$HOME/.cache}/ziran/format-tools/bin/clang-format" --style=file --assume-filename=modules/python-string/py_class_data.h > "$TMPDIR/py_class_data.h"
+python3 modules/python-string/tools/class_differences.py | build/tools/format/bin/clang-format --style=file --assume-filename=modules/python-string/py_class_data.h > "$TMPDIR/py_class_data.h"
 cmp "$TMPDIR/py_class_data.h" modules/python-string/py_class_data.h
 ```
 
@@ -26,6 +26,6 @@ The header computes Hangul syllables, CJK unified ideographs and supplementary v
 Regenerate from the SDK checkout with the same tools as the classification tables.
 
 ```sh
-python3 modules/python-string/tools/character_names.py | "${XDG_CACHE_HOME:-$HOME/.cache}/ziran/format-tools/bin/clang-format" --style=file --assume-filename=modules/python-string/py_name_data.h > "$TMPDIR/py_name_data.h"
+python3 modules/python-string/tools/character_names.py | build/tools/format/bin/clang-format --style=file --assume-filename=modules/python-string/py_name_data.h > "$TMPDIR/py_name_data.h"
 cmp "$TMPDIR/py_name_data.h" modules/python-string/py_name_data.h
 ```
